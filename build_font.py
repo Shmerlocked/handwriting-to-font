@@ -1,5 +1,6 @@
 # build_font.py: photo in, installable .ttf font out
 import sys
+import os
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.cu2quPen import Cu2QuPen
@@ -74,6 +75,7 @@ if __name__ == "__main__":
     cells = scan.cut_cells(page)
     font = build_font(cells, family)
 
-    filename = family.replace(" ", "") + ".ttf"
+    os.makedirs("output", exist_ok=True)                    # make the folder if it isn't there yet
+    filename = os.path.join("output", family.replace(" ", "") + ".ttf")
     font.save(filename)
     print(f"Saved {filename} with {len(cells)} characters")

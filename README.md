@@ -13,7 +13,8 @@ Turns a photo of your handwriting into a font that you can install and use in Wo
    ```
    python build_font.py sheet.jpg "My Handwriting"
    ```
-5. Double-click `MyHandwriting.ttf` and click **Install**. The font now appears in Word.
+5. Open the `output` folder, double-click `MyHandwriting.ttf` and click **Install**. The font now appears in Word.
+
 
 The font covers A–Z, a–z, 0–9 and `. , ! ? ' -` (68 characters).
 
