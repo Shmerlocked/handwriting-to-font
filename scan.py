@@ -7,12 +7,21 @@ import layout as L
 
 PX_PER_MM = 10
 INSET = 1.5                         # mm cut from each box edge, so the grey box lines are left out
+BASE_Y = (L.BASELINE * L.CELL_H - L.LABEL) * PX_PER_MM     # the blue line's height inside a cut-out box, in pixels
+CAP_Y = (L.CAPLINE * L.CELL_H - L.LABEL) * PX_PER_MM       # the dashed line's height inside a cut-out box
 
 def load_photo(path):
-    """Read a photo, and stop with a clear message if it can't be read."""
+    """Read a photo (JPG, PNG or iPhone HEIC), and stop with a clear message if it can't be read."""
+    if path.lower().endswith((".heic", ".heif")):
+        from PIL import Image
+        from pillow_heif import register_heif_opener
+        register_heif_opener()                              # teaches Pillow to open iPhone photos
+        rgb = np.array(Image.open(path).convert("RGB"))
+        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)         # OpenCV wants Blue-Green-Red
+
     photo = cv2.imread(path)
     if photo is None:
-        raise FileNotFoundError(f"Could not read {path}. Check the file name, and that it is a JPG or PNG.")
+        raise FileNotFoundError(f"Could not read {path}. Check the file name, and that it is a JPG, PNG or HEIC.")
     return photo
 
 
@@ -54,9 +63,23 @@ def straighten(photo):
     bottom = L.PAGE_H - near
     target = np.array([(near, near), (right, near), (right, bottom), (near, bottom)], dtype="float32") * PX_PER_MM
 
-    matrix = cv2.getPerspectiveTransform(corners, target)
+    if np.linalg.norm(corners[1] - corners[0]) > np.linalg.norm(corners[3] - corners[0]):
+        corners = np.roll(corners, 1, axis=0)               # photo taken sideways: the page is taller than wide
+
     size = (L.PAGE_W * PX_PER_MM, L.PAGE_H * PX_PER_MM)
-    return cv2.warpPerspective(gray, matrix, size)
+    page = cv2.warpPerspective(gray, cv2.getPerspectiveTransform(corners, target), size)
+    if is_upside_down(page):
+        corners = np.roll(corners, 2, axis=0)               # turn it round by 180 degrees
+        page = cv2.warpPerspective(gray, cv2.getPerspectiveTransform(corners, target), size)
+    return page
+
+
+def is_upside_down(page):
+    """The instruction line is printed at the bottom. If the top margin is darker, the page is upside down."""
+    def strip(top_mm):
+        y, x0, x1 = (round(v * PX_PER_MM) for v in (top_mm, 30, 180))
+        return page[y:y + 6 * PX_PER_MM, x0:x1].mean()      # average brightness of a 6 mm strip
+    return strip(L.MARGIN + 2) < strip(L.PAGE_H - L.MARGIN - 8)
 
 
 def cut_cells(page):
@@ -72,10 +95,18 @@ def cut_cells(page):
 
         paper = np.median(box)                              # this box's own paper brightness
         ink = (box < paper * 0.55).astype(np.uint8) * 255   # ink is much darker than the paper around it
+        long_line = cv2.getStructuringElement(cv2.MORPH_RECT, (w * 7 // 10, 1))
+        guides = cv2.morphologyEx(ink, cv2.MORPH_OPEN, long_line)   # only long, thin horizontal lines survive this
+        ink = cv2.subtract(ink, guides)                     # remove them: they are printed guide lines, not writing
 
         n, labels, stats, _ = cv2.connectedComponentsWithStats(ink)
+
         for j in range(1, n):                               # blob 0 is the background
-            if stats[j, cv2.CC_STAT_AREA] < 15:             # specks of dust or paper texture
+            left, top, width, height, area = stats[j]
+            middle = top + height / 2
+            near_guide = min(abs(middle - BASE_Y), abs(middle - CAP_Y)) < 15
+            flat = height <= 6 and width >= 2 * height      # thin and wide: a piece of printed line
+            if area < 15 or (flat and near_guide):          # specks of dust, or leftovers of a guide line
                 ink[labels == j] = 0
 
         if cv2.countNonZero(ink) < 30:
