@@ -230,3 +230,4 @@ __marimo__/
 *.heic
 *.HEIC
 *.ttf
+!docs/*.png
