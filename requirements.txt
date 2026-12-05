@@ -1,0 +1,7 @@
+charset-normalizer==3.5.3
+fonttools==4.69.1
+numpy==2.5.5
+opencv-python==5.1.0.95
+pillow==13.0.0
+potracer==0.0.4
+reportlab==5.1.3
