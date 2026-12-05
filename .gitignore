@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# photos of filled-in sheets and scanner output stay on this laptop
+*.jpg
+*.png
