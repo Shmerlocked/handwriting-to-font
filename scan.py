@@ -8,6 +8,14 @@ import layout as L
 PX_PER_MM = 10
 INSET = 1.5                         # mm cut from each box edge, so the grey box lines are left out
 
+def load_photo(path):
+    """Read a photo, and stop with a clear message if it can't be read."""
+    photo = cv2.imread(path)
+    if photo is None:
+        raise FileNotFoundError(f"Could not read {path}. Check the file name, and that it is a JPG or PNG.")
+    return photo
+
+
 def find_markers(gray):
     """Find the four black corner squares. Return their centers: top-left, top-right, bottom-right, bottom-left."""
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -49,6 +57,8 @@ def straighten(photo):
     matrix = cv2.getPerspectiveTransform(corners, target)
     size = (L.PAGE_W * PX_PER_MM, L.PAGE_H * PX_PER_MM)
     return cv2.warpPerspective(gray, matrix, size)
+
+
 def cut_cells(page):
     """Cut every box out of the straightened page and keep only the ink. Returns {character: ink image}."""
     cells = {}
@@ -88,9 +98,7 @@ def preview(cells):
 
 #running the file
 if __name__ == "__main__":
-    photo = cv2.imread("sheet.jpeg")
-    if photo is None:
-        raise FileNotFoundError("sheet.jpeg not found in this folder.")
+    photo = load_photo("sheet.jpeg")
     page = straighten(photo)
     cv2.imwrite("straight.png", page)
     print("Saved straight.png")
