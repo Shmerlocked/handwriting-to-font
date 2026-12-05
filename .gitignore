@@ -224,5 +224,9 @@ __marimo__/
 
 # photos of filled-in sheets and scanner output stay on this laptop
 *.jpg
+*.jpeg
+*.JPG
 *.png
+*.heic
+*.HEIC
 *.ttf
